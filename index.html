@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DEEPSPACE | 戀與深空一頁式檔案館</title>
+    <style>
+        :root {
+            --bg-deep: #02050a;
+            --cyan: #00d4ff;
+            --glass: rgba(255, 255, 255, 0.03);
+            --border: rgba(255, 255, 255, 0.15);
+            --nav-height: 90px;
+        }
+
+        /* 隱藏全域捲軸但保持功能 */
+        * { 
+            margin: 0; 
+            padding: 0; 
+            box-sizing: border-box; 
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
+        *::-webkit-scrollbar { display: none; } /* Chrome, Safari and Opera */
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            background: var(--bg-deep);
+            color: white;
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            overflow-x: hidden;
+            /* 增加掃描線背景紋理 */
+            background-image: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            background-size: 100% 4px, 3px 100%;
+        }
+
+        #starfield { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; opacity: 0.4; }
+
+        /* ==================== 1. 首頁 ==================== */
+        #home-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at 50% 50%, rgba(0, 212, 255, 0.1) 0%, transparent 60%),
+                        linear-gradient(to bottom, rgba(10, 10, 30, 0.4), rgba(0, 0, 0, 0.9)), 
+                        url('images/banner.png');
+            background-size: cover; background-position: center;
+            z-index: 5000; display: flex; justify-content: center; align-items: center;
+            transition: opacity 1.2s ease-in-out; /* 改為漸淡 transition */
+        }
+
+        #cursor-glow {
+            position: fixed; top: 0; left: 0; width: 400px; height: 400px;
+            background: radial-gradient(circle, rgba(0, 212, 255, 0.08) 0%, transparent 70%);
+            border-radius: 50%; pointer-events: none; z-index: 5001; transform: translate(-50%, -50%);
+        }
+
+        /* 修改：移除 translateY，僅保留不透明度與滑鼠穿透 */
+        #home-screen.fade-out { opacity: 0; pointer-events: none; } 
+        
+        .home-content { text-align: center; }
+
+        /* 修改後的標題效果：數位顯影 */
+        .main-title { 
+            font-size: 80px; 
+            letter-spacing: 25px; 
+            font-weight: 300; 
+            margin-bottom: 30px; 
+            color: #fff;
+            text-shadow: 0 0 20px rgba(0, 212, 255, 0.6);
+            position: relative;
+            animation: titleReveal 2s ease-out forwards;
+            opacity: 0;
+        }
+
+        @keyframes titleReveal {
+            0% { 
+                opacity: 0; 
+                letter-spacing: 40px; 
+                filter: blur(10px);
+                transform: scale(1.1);
+            }
+            100% { 
+                opacity: 1; 
+                letter-spacing: 25px; 
+                filter: blur(0);
+                transform: scale(1);
+            }
+        }
+
+        /* 標題下方的裝飾線 */
+        .title-underline {
+            width: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+            margin: -10px auto 40px;
+            animation: lineExpand 1.5s 0.8s ease-out forwards;
+        }
+
+        @keyframes lineExpand {
+            from { width: 0; opacity: 0; }
+            to { width: 600px; opacity: 1; }
+        }
+
+        .enter-container { position: relative; display: inline-block; cursor: pointer; transition: 0.3s; }
+        .enter-container:hover { transform: scale(1.05); }
+
+        .enter-btn { 
+            background: rgba(0,0,0,0.3); backdrop-filter: blur(5px); 
+            border: 1px solid rgba(255, 255, 255, 0.5); color: white; 
+            padding: 15px 50px; letter-spacing: 4px; position: relative; overflow: hidden;
+            transition: 0.5s; cursor: pointer;
+        }
+
+        .enter-btn::after {
+            content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(0, 212, 255, 0.2), transparent);
+            transform: rotate(45deg); transition: 0.5s;
+        }
+        .enter-container:hover .enter-btn { border-color: var(--cyan); box-shadow: 0 0 20px rgba(0, 212, 255, 0.4); }
+        .enter-container:hover .enter-btn::after { left: 100%; transition: 0.7s; }
+
+        .scan-line { position: absolute; top: 0; left: 0; width: 100%; height: 2px; background: var(--cyan); box-shadow: 0 0 15px var(--cyan); animation: scanning 3s infinite; pointer-events: none; }
+        @keyframes scanning { 0% { top: 0; } 100% { top: 100%; } }
+
+        /* ==================== 2. 導覽列 ==================== */
+        nav {
+            position: fixed; top: 0; width: 100%; height: var(--nav-height);
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0 80px; z-index: 1000;
+            background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(15px);
+            border-bottom: 1px solid rgba(0, 212, 255, 0.2);
+        }
+        .logo { font-size: 24px; letter-spacing: 8px; font-weight: bold; color: var(--cyan); }
+        .nav-links { display: flex; gap: 40px; }
+        .nav-links a { color: white; text-decoration: none; font-size: 14px; letter-spacing: 2px; opacity: 0.6; transition: 0.3s; cursor: pointer; }
+        .nav-links a:hover { opacity: 1; color: var(--cyan); }
+
+        /* ==================== 3. 區塊標題 ==================== */
+        .section-header { padding: 0 80px; margin-bottom: 50px; }
+        .section-header .en { font-size: 12px; letter-spacing: 6px; color: var(--cyan); display: block; margin-bottom: 8px; }
+        .section-header .cn { font-size: 32px; letter-spacing: 12px; font-weight: 300; border-left: 3px solid var(--cyan); padding-left: 20px; }
+
+        /* ==================== 4. 角色檔案 ==================== */
+        #characters { padding: 140px 0 100px; overflow: hidden; user-select: none; }
+        .cards-wrapper { display: flex; gap: 40px; padding: 0 80px; will-change: transform; cursor: grab; transition: transform 0.1s ease-out; }
+        .char-card { width: 340px; height: 520px; border: 1px solid var(--border); position: relative; flex-shrink: 0; background: var(--glass); transition: 0.4s; overflow: hidden; }
+        .char-card:hover { border-color: var(--char-color); transform: translateY(-10px); box-shadow: 0 0 25px var(--char-glow); }
+        .char-card img { width: 100%; height: 100%; object-fit: cover; opacity: 0.5; transition: 0.8s; pointer-events: none; }
+        .char-card:hover img { opacity: 0.9; transform: scale(1.05); }
+        .char-card .content { position: absolute; bottom: 0; left: 0; width: 100%; padding: 40px 30px; background: linear-gradient(to top, rgba(0,0,0,0.9), transparent); }
+        .char-card h2 { font-size: 36px; letter-spacing: 10px; font-weight: 300; }
+        .char-card p { font-size: 11px; color: var(--char-color); letter-spacing: 3px; }
+
+        .xavier { --char-color: #e0e7ff; --char-glow: rgba(224, 231, 255, 0.3); }
+        .zayne { --char-color: #00d4ff; --char-glow: rgba(0, 212, 255, 0.3); }
+        .rafayel { --char-color: #d6bcfa; --char-glow: rgba(214, 188, 250, 0.3); }
+        .sylus { --char-color: #f56565; --char-glow: rgba(245, 101, 101, 0.3); }
+        .caleb { --char-color: #ecc94b; --char-glow: rgba(236, 201, 75, 0.3); }
+
+        /* ==================== 5. 最新消息 ==================== */
+        #news { padding: 100px 0 60px; }
+        .news-list { margin: 0 80px; border-top: 1px solid var(--border); }
+        .news-item { padding: 25px 0; border-bottom: 1px solid rgba(255,255,255,0.05); display: grid; grid-template-columns: 150px 100px 1fr; align-items: center; transition: 0.3s; }
+        .news-item:hover { background: rgba(0, 212, 255, 0.05); padding-left: 20px; }
+        .news-date { font-family: monospace; opacity: 0.5; font-size: 14px; }
+        .news-tag { color: var(--cyan); font-size: 12px; border: 1px solid var(--cyan); width: fit-content; padding: 2px 12px; border-radius: 2px; }
+        .news-title { font-size: 18px; letter-spacing: 1px; }
+
+        /* ==================== 6. 世界觀 ==================== */
+        .worldview-archive { padding: 80px 0 60px; min-height: 100vh; overflow: hidden; }
+        .archive-hint { margin-top: 15px; font-size: 14px; opacity: 0.5; letter-spacing: 2px; }
+        .wv-rail { cursor: grab; padding: 20px 80px; overflow: hidden; }
+        .wv-track { display: flex; gap: 30px; will-change: transform; transition: transform 0.1s ease-out; }
+        .wv-card {
+            width: 350px; height: 440px; flex-shrink: 0;
+            background: rgba(255,255,255,0.02); border: 1px solid var(--border);
+            padding: 40px; position: relative; display: flex; flex-direction: column;
+            transition: 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+            opacity: 0.5;
+            cursor: pointer;
+        }
+        .wv-card.selected {
+            opacity: 1; border: 1.5px solid var(--cyan);
+            background: rgba(0, 212, 255, 0.1);
+            box-shadow: 0 0 25px rgba(0, 212, 255, 0.3), inset 0 0 15px rgba(0, 212, 255, 0.1);
+            transform: translateY(-5px);
+        }
+        .wv-index { color: var(--cyan); font-family: monospace; margin-bottom: 20px; opacity: 0.7; }
+        .wv-card h3 { font-size: 26px; letter-spacing: 4px; margin-bottom: 20px; font-weight: 400; color: #fff; }
+        .wv-card p { font-size: 16px; line-height: 1.8; opacity: 0.8; }
+        .wv-rule { margin-top: auto; padding-top: 20px; border-top: 1px dashed rgba(255,255,255,0.1); }
+        .wv-rule span { font-size: 11px; color: var(--cyan); letter-spacing: 2px; }
+        .wv-rule p { font-size: 13px; opacity: 0.5; margin-top: 5px; }
+        .wv-card.locked { filter: grayscale(0.8); }
+        .wv-hint { text-align: center; margin-top: 40px; opacity: 0.4; }
+        .wv-hint span { font-size: 10px; letter-spacing: 5px; color: var(--cyan); }
+
+        /* ==================== 7. 特色玩法 ==================== */
+        #features { padding: 100px 0; background: linear-gradient(to bottom, transparent, rgba(0, 212, 255, 0.02), transparent); }
+        .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 30px; padding: 0 80px; }
+        
+        .feat-card { 
+            position: relative;
+            background: rgba(255, 255, 255, 0.03); 
+            border-left: 4px solid var(--cyan);
+            padding: 40px 30px; 
+            transition: 0.5s cubic-bezier(0.2, 1, 0.3, 1);
+            clip-path: polygon(0 0, 100% 0, 100% 85%, 90% 100%, 0 100%);
+            overflow: hidden;
+        }
+
+        .feat-card::before {
+            content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.1), transparent);
+            transition: 0.5s;
+        }
+
+        .feat-card:hover { 
+            background: rgba(0, 212, 255, 0.08); 
+            transform: translateX(10px); 
+            box-shadow: -5px 5px 20px rgba(0, 212, 255, 0.1);
+        }
+
+        .feat-card:hover::before { left: 100%; }
+
+        .feat-id { font-family: 'Courier New', Courier, monospace; color: var(--cyan); font-size: 12px; margin-bottom: 10px; display: block; letter-spacing: 3px; opacity: 0.8; }
+        .feat-card h3 { color: #fff; font-size: 22px; margin-bottom: 15px; font-weight: 500; letter-spacing: 2px; position: relative; }
+        .feat-card p { font-size: 14px; opacity: 0.6; line-height: 1.8; letter-spacing: 1px; }
+        .feat-corner { position: absolute; bottom: 15px; right: 15px; width: 20px; height: 20px; border-right: 2px solid var(--cyan); border-bottom: 2px solid var(--cyan); opacity: 0.3; }
+
+        /* ==================== 8. 彈窗 ==================== */
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 9999; display: none; opacity: 0; transition: 0.5s ease; }
+        .modal.active { display: flex; opacity: 1; }
+        .modal-container { position: relative; width: 100%; height: 100%; display: flex; align-items: center; padding: 0 8%; }
+        #m-img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+        .modal-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to right, rgba(0,0,0,0.8), transparent, rgba(0,0,0,0.8)); z-index: 2; }
+        .modal-info { position: relative; z-index: 3; max-width: 600px; }
+        #m-evol { font-size: 1.2rem; color: var(--cyan); letter-spacing: 5px; margin-bottom: 10px; }
+        #m-name { font-size: 5.5rem; letter-spacing: 15px; margin-bottom: 30px; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 20px; }
+        #m-desc { font-size: 1.1rem; line-height: 2; margin-bottom: 40px; opacity: 0.9; }
+        .m-detail-grid { display: grid; grid-template-columns: 100px 1fr; gap: 15px; }
+        .m-detail-label { color: var(--cyan); opacity: 0.7; }
+        .modal-close { position: absolute; top: 40px; right: 40px; width: 60px; height: 60px; background: none; border: 1px solid var(--cyan); color: var(--cyan); font-size: 30px; border-radius: 50%; cursor: pointer; z-index: 10; transition: 0.3s; }
+        .modal-close:hover { background: var(--cyan); color: black; }
+    </style>
+</head>
+<body>
+
+<canvas id="starfield"></canvas>
+<div id="cursor-glow"></div>
+
+<div id="home-screen">
+    <div class="home-content">
+        <h1 class="main-title">戀與深空</h1>
+        <div class="title-underline"></div>
+        
+        <div class="enter-container" onclick="enterArchive()">
+            <div class="scan-line"></div>
+            <button class="enter-btn">ENTER ARCHIVE</button>
+        </div>
+    </div>
+</div>
+
+<nav>
+    <div class="logo">DEEPSPACE</div>
+    <div class="nav-links">
+        <a href="#characters">角色檔案</a> 
+        <a href="#news">最新消息</a>
+        <a href="#worldview">世界觀</a> 
+        <a href="#features">特色玩法</a>
+    </div>
+</nav>
+
+<section id="characters">
+    <div class="section-header">
+        <span class="en">CHARACTER ARCHIVE</span>
+        <h2 class="cn">角色檔案</h2>
+    </div>
+    <div class="cards-wrapper" id="cardsWrapper">
+        <div class="char-card xavier" data-name="沈星回" data-evol="LIGHT" data-big="images/Xavier.jpg" data-age="未知" data-birth="10月16日" data-height="185CM" data-job="深空獵人" data-desc="我的光芒，只朝向你在的地方。">
+            <img src="images/Xavier.png">
+            <div class="content"><p>E.V.O.L: LIGHT</p><h2>沈星回</h2></div>
+        </div>
+        <div class="char-card zayne" data-name="黎深" data-evol="ICE" data-big="images/Zayne.jpg" data-age="27" data-birth="9月5日" data-height="186CM" data-job="心臟外科醫生" data-desc="頂尖心臟外科醫生。他的雙手曾拯救無數生命。">
+            <img src="images/Zayne.png">
+            <div class="content"><p>E.V.O.L: ICE</p><h2>黎深</h2></div>
+        </div>
+        <div class="char-card rafayel" data-name="祁煜" data-evol="FIRE" data-big="images/Rafayel.jpg" data-age="24" data-birth="3月6日" data-height="183CM" data-job="藝術家" data-desc="現代藝術天才。他是海洋的寵兒。">
+            <img src="images/Rafayel.png">
+            <div class="content"><p>E.V.O.L: FIRE</p><h2>祁煜</h2></div>
+        </div>
+        <div class="char-card sylus" data-name="秦徹" data-evol="ENERGY" data-big="images/Sylus.jpg" data-age="未知" data-birth="未知" data-height="190CM" data-job="暗點首領" data-desc="暗點首領。他是規則的破壞者。">
+            <img src="images/Sylus.png">
+            <div class="content"><p>E.V.O.L: ENERGY</p><h2>秦徹</h2></div>
+        </div>
+        <div class="char-card caleb" data-name="夏以晝" data-evol="TELEKINESIS" data-big="images/Caleb.jpg" data-age="未知" data-birth="未知" data-height="187CM" data-job="遠空長官" data-desc="妳是他生命中唯一的港灣。">
+            <img src="images/Caleb.png">
+            <div class="content"><p>E.V.O.L: TELE</p><h2>夏以晝</h2></div>
+        </div>
+    </div>
+</section>
+
+<section id="news">
+    <header class="section-header">
+        <span class="en">LATEST DISPATCH</span>
+        <h2 class="cn">最新消息</h2>
+    </header>
+    <div class="news-list">
+        <div class="news-item">
+            <span class="news-date">2026.01.06</span>
+            <span class="news-tag">活動</span>
+            <span class="news-title">「深空下，妳的瞳孔」主題活動限時開啟</span>
+        </div>
+        <div class="news-item">
+            <span class="news-date">2026.01.01</span>
+            <span class="news-tag">公告</span>
+            <span class="news-title">臨空市通訊：檔案館系統版本全面升級</span>
+        </div>
+    </div>
+</section>
+
+<section id="worldview" class="worldview-archive">
+    <header class="section-header">
+      <span class="en">WORLDVIEW ARCHIVE</span>
+      <h2 class="cn">世界觀設定</h2>
+      <p class="archive-hint">以下資料為機密檔案，閱讀進度將被記錄。</p>
+    </header>
+  
+    <div class="wv-rail" id="wvRail">
+      <div class="wv-track" id="wvTrack">
+        <article class="wv-card unlocked selected">
+          <span class="wv-index">01</span>
+          <h3>深空隧道</h3>
+          <p>2034 年，來自宇宙深處的異常訊號，開啟了人類無法回頭的門。</p>
+          <div class="wv-rule"><span>ARCHIVE NOTE</span><p>隧道仍持續擴張，無法關閉。</p></div>
+        </article>
+        <article class="wv-card locked">
+          <span class="wv-index">02</span>
+          <h3>臨空市</h3>
+          <p>人類與流浪體衝突最前線，霓虹之下，是長年未停的警戒。</p>
+          <div class="wv-rule"><span>ARCHIVE NOTE</span><p>部分區域對外資訊被封鎖。</p></div>
+        </article>
+        <article class="wv-card locked">
+          <span class="wv-index">03</span>
+          <h3>E.V.O.L</h3>
+          <p>潛藏於基因中的進化反應，是武器，也是負擔。</p>
+          <div class="wv-rule"><span>ARCHIVE NOTE</span><p>能力使用會留下不可逆痕跡。</p></div>
+        </article>
+        <article class="wv-card locked">
+          <span class="wv-index">04</span>
+          <h3>獵人制度</h3>
+          <p>為對抗流浪體而成立的體系，並非所有人都能存活。</p>
+        </article>
+        <article class="wv-card player-card locked">
+          <span class="wv-index">??</span>
+          <h3>觀測對象</h3>
+          <p class="cursor-text">妳的檔案尚未完整建立。</p>
+        </article>
+      </div>
+    </div>
+  
+    <div class="wv-hint">
+      <span>SCROLL / DRAG</span>
+      <p>橫向拖曳以解鎖更多檔案</p>
+    </div>
+</section>
+
+<section id="features">
+    <header class="section-header">
+        <span class="en">GAMEPLAY MECHANICS</span>
+        <h2 class="cn">特色玩法</h2>
+    </header>
+    <div class="features-grid">
+        <div class="feat-card">
+            <span class="feat-id">MISSION 01</span>
+            <h3>即時戰鬥 × E.V.O.L</h3>
+            <p>與他並肩作戰，施展華麗的共鳴技與 Evol 能力，在瞬息萬變的戰場中感受連動快感。</p>
+            <div class="feat-corner"></div>
+        </div>
+        <div class="feat-card">
+            <span class="feat-id">MISSION 02</span>
+            <h3>沉浸劇情體驗</h3>
+            <p>第一人稱視角與精緻 3D 動態，打破次元壁壘，讓每一場對話都像發生在妳耳畔。</p>
+            <div class="feat-corner"></div>
+        </div>
+        <div class="feat-card">
+            <span class="feat-id">MISSION 03</span>
+            <h3>日常溫暖陪伴</h3>
+            <p>全天候的互動陪伴。在心動時刻留下紀錄，感受他在妳生活點滴中的存在感。</p>
+            <div class="feat-corner"></div>
+        </div>
+        <div class="feat-card">
+            <span class="feat-id">MISSION 04</span>
+            <h3>深度記憶解鎖</h3>
+            <p>透過收集思念碎片，拼湊出他深埋已久的過去，探索屬於你們的命中注定。</p>
+            <div class="feat-corner"></div>
+        </div>
+        <div class="feat-card">
+            <span class="feat-id">MISSION 05</span>
+            <h3>全球同步事件</h3>
+            <p>隨時更新的世界任務與限時章節，帶領妳一步步揭開深空隧道背後的終極真相。</p>
+            <div class="feat-corner"></div>
+        </div>
+    </div>
+</section>
+
+<div class="modal" id="charModal">
+    <div class="modal-container" id="modalContainer">
+        <img src="" id="m-img">
+        <div class="modal-overlay"></div> 
+        <div class="modal-info">
+            <p id="m-evol"></p>
+            <h2 id="m-name"></h2>
+            <p id="m-desc"></p>
+            <div class="m-detail-grid">
+                <span class="m-detail-label">年齡</span><span id="m-age"></span>
+                <span class="m-detail-label">生日</span><span id="m-birth"></span>
+                <span class="m-detail-label">身高</span><span id="m-height"></span>
+                <span class="m-detail-label">身份</span><span id="m-job"></span>
+            </div>
+        </div>
+        <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+</div>
+
+<script>
+    // 滑鼠跟隨效果
+    const glow = document.getElementById('cursor-glow');
+    window.addEventListener('mousemove', (e) => {
+        glow.style.left = e.clientX + 'px';
+        glow.style.top = e.clientY + 'px';
+    });
+
+    function enterArchive() {
+        document.getElementById('home-screen').classList.add('fade-out');
+        // 為了讓導覽列點擊能正確滾動，我們移除 home-screen 的 display
+        setTimeout(() => {
+            document.getElementById('home-screen').style.display = 'none';
+        }, 1200);
+    }
+
+    // 星空背景渲染
+    const canvas = document.getElementById('starfield');
+    const ctx = canvas.getContext('2d');
+    let stars = [];
+    function initStars() {
+        canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+        stars = Array.from({length: 150}, () => ({ 
+            x: Math.random()*canvas.width, 
+            y: Math.random()*canvas.height, 
+            s: Math.random()*1.5, 
+            v: Math.random()*0.2 
+        }));
+    }
+    function animateStars() {
+        ctx.clearRect(0,0,canvas.width,canvas.height); 
+        ctx.fillStyle="white";
+        stars.forEach(s => { 
+            ctx.beginPath(); ctx.arc(s.x, s.y, s.s, 0, Math.PI*2); ctx.fill(); 
+            s.x -= s.v; if(s.x<0) s.x=canvas.width; 
+        });
+        requestAnimationFrame(animateStars);
+    }
+    initStars(); animateStars();
+    window.addEventListener('resize', initStars);
+
+    // 通用拖拽初始化
+    function initDraggable(rail, track, isWorldView = false) {
+        let isDragging = false, startX = 0, currentPos = 0, targetPos = 0, scrollLeft = 0;
+        let lastMoveX = 0;
+
+        rail.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            rail.style.cursor = 'grabbing';
+            startX = e.pageX - rail.offsetLeft;
+            scrollLeft = currentPos;
+            lastMoveX = e.pageX;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const x = e.pageX - rail.offsetLeft;
+            const walk = (x - startX) * 1.5; 
+            const max = Math.max(0, track.scrollWidth - window.innerWidth + 160);
+            targetPos = Math.max(0, Math.min(scrollLeft - walk, max));
+        });
+
+        window.addEventListener('mouseup', () => {
+            isDragging = false;
+            rail.style.cursor = 'grab';
+        });
+
+        if (isWorldView) {
+            track.querySelectorAll('.wv-card').forEach(card => {
+                card.addEventListener('click', function(e) {
+                    if (Math.abs(e.pageX - lastMoveX) > 5) return;
+                    track.querySelectorAll('.wv-card').forEach(c => c.classList.remove('selected'));
+                    this.classList.add('selected');
+                });
+            });
+        }
+
+        function smooth() {
+            currentPos += (targetPos - currentPos) * 0.1;
+            track.style.transform = `translateX(-${currentPos}px)`;
+            requestAnimationFrame(smooth);
+        }
+        smooth();
+    }
+
+    initDraggable(document.getElementById('wvRail'), document.getElementById('wvTrack'), true);
+    initDraggable(document.getElementById('characters'), document.getElementById('cardsWrapper'));
+
+    // 彈窗邏輯
+    const modal = document.getElementById('charModal');
+    const modalContainer = document.getElementById('modalContainer');
+    
+    function closeModal() {
+        modal.classList.remove('active');
+        setTimeout(() => modal.style.display = 'none', 500);
+    }
+
+    document.querySelectorAll('.char-card').forEach(card => {
+        let mDownX = 0;
+        card.addEventListener('mousedown', (e) => mDownX = e.clientX);
+        card.addEventListener('mouseup', (e) => {
+            // 防止拖動時觸發點擊
+            if (Math.abs(mDownX - e.clientX) < 5) {
+                const d = card.dataset;
+                document.getElementById('m-name').innerText = d.name;
+                document.getElementById('m-evol').innerText = "E.V.O.L: " + d.evol;
+                document.getElementById('m-desc').innerText = d.desc;
+                document.getElementById('m-img').src = d.big;
+                document.getElementById('m-age').innerText = d.age;
+                document.getElementById('m-birth').innerText = d.birth;
+                document.getElementById('m-height').innerText = d.height;
+                document.getElementById('m-job').innerText = d.job;
+                
+                // 沈星回字在右邊，其餘在左邊
+                modalContainer.style.justifyContent = (d.name === "沈星回") ? "flex-end" : "flex-start";
+                
+                modal.style.display = 'flex';
+                setTimeout(() => modal.classList.add('active'), 50);
+            }
+        });
+    });
+
+    window.onclick = (e) => { if(e.target == modal) closeModal(); };
+
+    // 導覽列平滑滾動修正：如果還在首頁，點擊後先進入
+    document.querySelectorAll('.nav-links a').forEach(anchor => {
+        anchor.addEventListener('click', function(e) {
+            const home = document.getElementById('home-screen');
+            if (!home.classList.contains('fade-out')) {
+                enterArchive();
+            }
+        });
+    });
+</script>
+</body>
+</html>
